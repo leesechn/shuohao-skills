@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>소리 보관함</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 조용하고 정밀한 작업 도구. 장식 없이 소리 자체가 주인공.
+   IDEA: 녹음실의 릴 데크 + 테이프 보관 선반. 위는 데크, 아래는 라벨 붙은 선반.
+   PICTURE: 지금 재생 중인 곡의 큰 파형 데크(진회색 패널, 주홍 재생선).
+   COLOUR and TYPE: 흰 바탕/밤엔 먹색, 데크는 흑연색, 강조는 주홍 #ff5a36 하나. Archivo + Inter.
+   LAYOUT: 데크(첫 화면 절반) → 보관함 탐색(왼쪽 선반, 오른쪽 목록), 600px 이하에선 세로로 쌓음. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e11);--ink:light-dark(#141416,#ececef);--mute:light-dark(#62656e,#9a9ca6);--line:light-dark(#e6e6ea,#26262d);--soft:light-dark(#f3f3f5,#17171c);--deck:light-dark(#18181d,#1c1c23);--acc:#ff5a36;--acc2:light-dark(#d9401e,#ff7a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2{font-family:Archivo,Inter,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:20px 0 16px}
+header h1{font-size:clamp(26px,3.4vw,36px);margin-right:auto}
+.meter{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);min-width:180px}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn:hover{border-color:var(--mute)}.btn.pri:hover{background:var(--acc2)}
+.ic{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;border:0;background:none;color:inherit}
+.ic:hover{background:var(--soft)}.ic.on{color:var(--acc)}
+/* deck */
+.deck{background:var(--deck);color:#ececef;border-radius:18px;padding:clamp(18px,2.6vw,30px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px 26px;align-items:center}
+.cover{width:clamp(96px,14vw,168px);aspect-ratio:1;border-radius:12px;background:#2a2a33 center/cover;display:grid;place-items:center;font:700 44px Archivo,sans-serif;color:#ff5a36;box-shadow:0 10px 30px #0006}
+.now h2{font-size:clamp(24px,3vw,40px);overflow-wrap:anywhere}
+.now p{margin:6px 0 0;color:#a6a8b2}
+.wave{grid-column:1/-1;position:relative;height:clamp(90px,13vw,150px);cursor:pointer;touch-action:none}
+.wave canvas{position:absolute;inset:0;width:100%;height:100%}
+.times{grid-column:1/-1;display:flex;justify-content:space-between;font-size:13px;color:#a6a8b2;font-variant-numeric:tabular-nums;margin-top:-10px}
+.ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ctl .ic{color:#d8d9de}.ctl .ic:hover{background:#ffffff14}.ctl .ic.on{color:var(--acc)}
+.play{width:60px;height:60px;border-radius:50%;background:var(--acc)!important;color:#fff!important}
+.play svg.i{width:26px;height:26px}
+.ctl .sp{flex:1}
+.ctl select,.ctl input[type=range]{accent-color:var(--acc)}
+.ctl select{background:#ffffff10;border:1px solid #ffffff22;border-radius:8px;height:40px;padding:0 8px;color:#ececef}
+.ctl select option{color:#111}
+.ab{font-size:13px;font-weight:600;min-width:44px}
+.vol{display:flex;align-items:center;gap:6px;color:#d8d9de}.vol input{width:110px}
+/* library */
+.lib{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;margin-top:28px}
+nav.shelf{display:flex;flex-direction:column;gap:2px;position:sticky;top:12px;align-self:start}
+.shelf h3{font-size:13px;color:var(--mute);font-weight:600;margin:16px 10px 6px}
+.shelf button{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 10px;border:0;border-radius:9px;background:none;text-align:left;width:100%}
+.shelf button:hover{background:var(--soft)}.shelf button.act{background:var(--soft);font-weight:600}
+.shelf button span{margin-left:auto;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.search{flex:1 1 240px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px}
+.search input{border:0;outline:0;background:none;width:100%;font-size:16px}
+.tools select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mute);margin-bottom:14px;transition:.15s}
+.drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent);color:var(--ink)}
+.drop b{color:var(--ink)}
+.rows{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(0,.6fr) auto 64px 44px 44px;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover{background:var(--soft)}.row.cur{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.row.cur .tt b{color:var(--acc2)}
+.cv{width:48px;height:48px;border-radius:8px;background:var(--soft) center/cover;display:grid;place-items:center;font:700 18px Archivo,sans-serif;color:var(--acc)}
+.tt{display:flex;flex-direction:column;overflow:hidden}.tt b,.tt span,.al{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt b{font-weight:600}.tt span,.al{font-size:14px;color:var(--mute)}
+.du{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}
+.bd{display:flex;gap:6px;color:var(--mute)}.bd svg.i{width:17px;height:17px}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.empty{padding:40px 10px;text-align:center;color:var(--mute)}
+.more{display:block;margin:14px auto}
+.note{font-size:13px;color:var(--mute);margin:14px 0 0}
+/* mini bar */
+.mini{position:fixed;left:0;right:0;bottom:0;background:var(--deck);color:#ececef;display:flex;align-items:center;gap:10px;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .25s;z-index:5}
+.mini.show{transform:none}.mini .ic{color:#ececef}.mini .ic:hover{background:#ffffff14}
+.mini .tt span{color:#a6a8b2}.mini .tt{flex:1}
+.mini .pg{position:absolute;left:0;top:0;height:3px;background:var(--acc);width:0}
+/* menu, dialog, toast */
+.menu{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px #0003;padding:6px;min-width:220px;max-height:70vh;overflow:auto}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 12px;border:0;background:none;border-radius:8px;text-align:left}
+.menu button:hover{background:var(--soft)}.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.menu .dz{color:var(--acc2)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:22px;width:min(460px,92vw)}
+dialog::backdrop{background:#0007}
+dialog h2{font-size:22px;margin-bottom:14px}
+dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+dialog input,dialog textarea{width:100%;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+dialog .act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:30;max-width:92vw;font-size:15px}
+.toast button{background:none;border:0;color:var(--acc);font-weight:600;min-height:32px}
+.prog{font-size:13px;color:var(--mute);margin:-4px 0 12px;display:none}.prog.on{display:block}
+@media(max-width:900px){.lib{grid-template-columns:minmax(0,1fr)}nav.shelf{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:4px}.shelf h3{display:none}.shelf button{width:auto;flex:none;border:1px solid var(--line);white-space:nowrap}.shelf button span{margin-left:4px}}
+@media(max-width:600px){.deck{grid-template-columns:minmax(0,1fr);text-align:left}.cover{width:88px;font-size:32px}.deck{grid-template-columns:88px minmax(0,1fr)}.vol input{width:80px}.ctl .sp{flex-basis:100%;height:0}
+.row{grid-template-columns:44px minmax(0,1fr) 52px 40px 40px;gap:8px}.row .al,.row .bd{display:none}.cv{width:44px;height:44px}.ic{width:40px;height:40px}.meter{min-width:0;flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){.mini,.drop{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M6 5v14M19 5l-10 7 10 7z"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></symbol>
+<symbol id="shuf" viewBox="0 0 24 24"><path d="M3 7h3.5c5 0 6 10 11 10H21M18 14l3 3-3 3M3 17h3.5c1.6 0 2.7-1 3.6-2.4M14 9.4C14.9 8 16 7 17.5 7H21M18 4l3 3-3 3"/></symbol>
+<symbol id="rep" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 18z"/></symbol>
+<symbol id="disk" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v5h8V4M8 20v-6h8v6"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M4 6h12M4 12h12M4 18h8M18 15v6M15 18h6"/></symbol>
+<symbol id="lib" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 5l4 15M20 4"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+<symbol id="up1" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="dn1" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+</svg>
+<div class="wrap">
+<header>
+  <h1>소리 보관함</h1>
+  <div class="meter"><span id="mLocal">저장 공간 확인 중…</span><div class="bar"><i id="mBar"></i></div><span id="mCloud">클라우드 연결 확인 중…</span></div>
+  <button class="btn pri" id="bAdd"><svg class="i"><use href="#up"/></svg>음원 추가</button>
+  <input type="file" id="file" accept="audio/*,video/mp4,video/webm,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.aif,.aiff,.caf,.amr,.wma" multiple hidden>
+</header>
+
+<section class="deck" aria-label="재생 데크">
+  <div class="cover" id="dCover">♪</div>
+  <div class="now"><h2 id="dTitle">재생할 곡을 고르세요</h2><p id="dSub">아래 목록에서 곡을 누르면 여기서 재생됩니다</p></div>
+  <div class="wave" id="wave" role="slider" aria-label="재생 위치" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><canvas id="cv"></canvas></div>
+  <div class="times"><span id="tCur">0:00</span><span id="tAB"></span><span id="tDur">0:00</span></div>
+  <div class="ctl">
+    <button class="ic" id="bShuf" title="무작위 재생" aria-pressed="false"><svg class="i"><use href="#shuf"/></svg></button>
+    <button class="ic" id="bPrev" title="이전 곡"><svg class="i"><use href="#prev"/></svg></button>
+    <button class="ic play" id="bPlay" title="재생 / 일시정지 (스페이스)"><svg class="i"><use href="#play"/></svg></button>
+    <button class="ic" id="bNext" title="다음 곡"><svg class="i"><use href="#next"/></svg></button>
+    <button class="ic" id="bRep" title="반복: 끔"><svg class="i"><use href="#rep"/></svg></button>
+    <button class="ic ab" id="bAB" title="구간 반복: 시작점 → 끝점 → 해제">A–B</button>
+    <span class="sp"></span>
+    <select id="sRate" title="재생 속도" aria-label="재생 속도"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <label class="vol"><svg class="i"><use href="#vol"/></svg><input type="range" id="rVol" min="0" max="1" step="0.01" value="1" aria-label="음량"></label>
+  </div>
+</section>
+
+<div class="lib">
+  <nav class="shelf" id="shelf" aria-label="보관함 분류"></nav>
+  <main>
+    <div class="tools">
+      <label class="search"><svg class="i"><use href="#find"/></svg><input id="q" type="search" placeholder="제목·아티스트·앨범·메모, #태그로 검색" aria-label="검색"></label>
+      <select id="sort" aria-label="정렬"><option value="added">추가한 순</option><option value="title">제목순</option><option value="artist">아티스트순</option><option value="dur">길이순</option><option value="size">용량순</option><option value="plays">많이 들은 순</option></select>
+    </div>
+    <div class="drop" id="drop"><b>파일을 여기에 끌어다 놓거나</b> 위의 ‘음원 추가’를 누르세요. MP3·M4A·WAV·FLAC·OGG·OPUS·AIFF 등 브라우저가 재생할 수 있는 모든 형식, 개수 제한 없음.</div>
+    <div class="prog" id="prog"></div>
+    <div class="rows" id="rows"></div>
+    <p class="note" id="note">곡 파일은 이 기기 브라우저 안(IndexedDB)에 원본 그대로 저장되고, 클라우드가 연결되면 자동으로 백업되어 다른 기기에서도 불러올 수 있습니다.</p>
+  </main>
+</div>
+</div>
+
+<div class="mini" id="mini"><i class="pg" id="mPg"></i><div class="cv" id="mCv"></div><div class="tt"><b id="mT"></b><span id="mA"></span></div><button class="ic" id="mPrev" title="이전 곡"><svg class="i"><use href="#prev"/></svg></button><button class="ic" id="mPlay" title="재생 / 일시정지"><svg class="i"><use href="#play"/></svg></button><button class="ic" id="mNext" title="다음 곡"><svg class="i"><use href="#next"/></svg></button></div>
+
+<dialog id="dlg"><form method="dialog" id="dForm"><h2 id="dH"></h2><div id="dBody"></div><div class="act"><button class="btn" value="no" type="submit">취소</button><button class="btn pri" value="ok" type="submit" id="dOk">저장</button></div></form></dialog>
+<audio id="au" preload="metadata"></audio>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico=n=>`<svg class="i"><use href="#${n}"/></svg>`;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const fmtT=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const fmtB=b=>{if(!b)return'0 B';const u=['B','KB','MB','GB','TB'];const i=Math.min(4,Math.floor(Math.log(b)/Math.log(1024)));return(b/1024**i).toFixed(i>1?1:0)+' '+u[i]};
+const AUDIO_EXT=/\.(mp3|m4a|m4b|aac|wav|wave|flac|ogg|oga|opus|weba|webm|aif|aiff|aifc|caf|amr|wma|mp4|3gp|mka)$/i;
+const MIME={mp3:'audio/mpeg',m4a:'audio/mp4',m4b:'audio/mp4',aac:'audio/aac',wav:'audio/wav',wave:'audio/wav',flac:'audio/flac',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',weba:'audio/webm',webm:'audio/webm',aif:'audio/aiff',aiff:'audio/aiff',aifc:'audio/aiff',caf:'audio/x-caf',amr:'audio/amr',wma:'audio/x-ms-wma',mp4:'audio/mp4','3gp':'audio/3gpp',mka:'audio/x-matroska'};
+const S={tracks:new Map(),lists:new Map(),view:'all',q:'',sort:'added',cur:null,queue:[],shuffle:false,repeat:'off',A:null,B:null,cloud:null,limit:300,pend:new Map()};
+const au=$('#au');
+let ls={};try{ls=JSON.parse(localStorage.getItem('sv_prefs')||'{}')}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('sv_prefs',JSON.stringify({vol:au.volume,rate:au.playbackRate,shuffle:S.shuffle,repeat:S.repeat,sort:S.sort,cur:S.cur,pos:au.currentTime||0}))}catch(e){}};
+
+/* ---------- local store: IndexedDB, memory fallback ---------- */
+let idb=null;const mem={blobs:new Map(),meta:new Map(),lists:new Map()};
+const openDB=()=>new Promise(res=>{try{const r=indexedDB.open('soundvault',1);r.onupgradeneeded=()=>{const d=r.result;for(const n of['blobs','meta','lists'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}});
+const req=(st,mode,fn)=>new Promise((res,rej)=>{const t=idb.transaction(st,mode),r=fn(t.objectStore(st));t.oncomplete=()=>res(r.result);t.onerror=t.onabort=()=>rej(t.error)});
+const put=(st,k,v)=>idb?req(st,'readwrite',s=>s.put(v,k)):(mem[st].set(k,v),Promise.resolve());
+const get=(st,k)=>idb?req(st,'readonly',s=>s.get(k)):Promise.resolve(mem[st].get(k));
+const del=(st,k)=>idb?req(st,'readwrite',s=>s.delete(k)):(mem[st].delete(k),Promise.resolve());
+const all=st=>idb?req(st,'readonly',s=>s.getAll()):Promise.resolve([...mem[st].values()]);
+async function putBlob(id,f){try{await put('blobs',id,f)}catch(e){await put('blobs',id,new Blob([await f.arrayBuffer()],{type:f.type}))}}
+
+/* ---------- tags (ID3v2) ---------- */
+function decTxt(b,enc){try{if(enc===1){if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(b.subarray(2));return new TextDecoder('utf-16le').decode(b[0]===0xFF?b.subarray(2):b)}if(enc===2)return new TextDecoder('utf-16be').decode(b);if(enc===3)return new TextDecoder('utf-8').decode(b);
+ if(b.some(x=>x>127)){try{return new TextDecoder('euc-kr',{fatal:true}).decode(b)}catch(e){}}return new TextDecoder('latin1').decode(b)}catch(e){return''}}
+const clean=s=>String(s||'').split('\0').filter(Boolean)[0]?.trim()||'';
+async function readTags(f){const out={};try{const h=new Uint8Array(await f.slice(0,10).arrayBuffer());if(h[0]!==73||h[1]!==68||h[2]!==51)return out;const v=h[3];if(v<3)return out;
+ const size=(h[6]<<21)|(h[7]<<14)|(h[8]<<7)|h[9];const b=new Uint8Array(await f.slice(10,10+Math.min(size,8e6)).arrayBuffer());let p=0;
+ if(h[5]&0x40){const es=v===4?(b[0]<<21)|(b[1]<<14)|(b[2]<<7)|b[3]:((b[0]<<24)|(b[1]<<16)|(b[2]<<8)|b[3])+4;p=es}
+ while(p+10<b.length){const id=String.fromCharCode(b[p],b[p+1],b[p+2],b[p+3]);if(!/^[A-Z0-9]{4}$/.test(id))break;
+  const fs=v===4?(b[p+4]<<21)|(b[p+5]<<14)|(b[p+6]<<7)|b[p+7]:(b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7];const d=b.subarray(p+10,p+10+fs);p+=10+fs;if(fs<=0)break;
+  const map={TIT2:'title',TPE1:'artist',TALB:'album'};
+  if(map[id])out[map[id]]=clean(decTxt(d.subarray(1),d[0]));
+  else if(id==='APIC'&&!out.cover){let q=1;while(d[q]&&q<d.length)q++;const mime=String.fromCharCode(...d.subarray(1,q))||'image/jpeg';q+=2;const e=d[0];if(e===1||e===2){while(q+1<d.length&&!(d[q]===0&&d[q+1]===0))q+=2;q+=2}else{while(d[q]&&q<d.length)q++;q++}
+   out.cover=await thumb(new Blob([d.subarray(q)],{type:mime.includes('/')?mime:'image/'+mime}))}}}catch(e){}return out}
+async function thumb(blob){try{const bm=await createImageBitmap(blob);const c=document.createElement('canvas'),k=240/Math.max(bm.width,bm.height);c.width=Math.round(bm.width*Math.min(1,k));c.height=Math.round(bm.height*Math.min(1,k));c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}catch(e){return''}}
+
+/* ---------- analysis: duration + waveform peaks ---------- */
+function metaDur(blob){return new Promise(res=>{const a=new Audio(),u=URL.createObjectURL(blob);let done=false;const fin=v=>{if(done)return;done=true;URL.revokeObjectURL(u);res(v)};a.preload='metadata';a.onloadedmetadata=()=>fin(isFinite(a.duration)?a.duration:0);a.onerror=()=>fin(0);setTimeout(()=>fin(0),10000);a.src=u})}
+async function analyze(blob){let dur=await metaDur(blob),peaks=null;
+ if(blob.size<80e6){try{const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;const ctx=new C(1,2,44100);const buf=await ctx.decodeAudioData(await blob.arrayBuffer());if(!dur)dur=buf.duration;peaks=calcPeaks(buf,640)}catch(e){}}
+ return{dur,peaks}}
+function calcPeaks(buf,n){const chs=[];for(let c=0;c<Math.min(2,buf.numberOfChannels);c++)chs.push(buf.getChannelData(c));const len=chs[0].length,step=len/n,out=[];let mx=0;
+ for(let i=0;i<n;i++){const a=Math.floor(i*step),b=Math.floor((i+1)*step),st=Math.max(1,Math.floor((b-a)/400));let m=0;for(const ch of chs)for(let j=a;j<b;j+=st){const v=Math.abs(ch[j]);if(v>m)m=v}out.push(m);if(m>mx)mx=m}
+ return out.map(v=>Math.round(v/(mx||1)*100)/100)}
+
+/* ---------- import ---------- */
+async function addFiles(files){const list=[...files].filter(f=>/^audio\//.test(f.type)||AUDIO_EXT.test(f.name));
+ if(!list.length){toast('오디오 파일을 찾지 못했습니다');return}
+ askPersist();let n=0,skip=0;
+ for(const f of list){n++;prog(`가져오는 중 ${n}/${list.length} · ${f.name}`);
+  if([...S.tracks.values()].some(t=>t.name===f.name&&t.size===f.size)){skip++;continue}
+  const id=uid(),tg=await readTags(f),base=f.name.replace(/\.[^.]+$/,'');const sp=base.indexOf(' - ');
+  const type=f.type||MIME[(f.name.split('.').pop()||'').toLowerCase()]||'audio/mpeg';
+  const t={id,name:f.name,title:tg.title||(sp>0?base.slice(sp+3):base).trim(),artist:tg.artist||(sp>0?base.slice(0,sp):'').trim(),album:tg.album||'',tags:[],notes:'',fav:false,added:Date.now(),mod:Date.now(),size:f.size,type,dur:0,peaks:null,plays:0,last:0,cover:tg.cover||'',cloud:null,local:true};
+  try{await putBlob(id,f)}catch(e){prog('');toast('저장 공간이 부족합니다. 기기 저장 공간을 비우거나 클라우드 전용으로 옮기세요');return}
+  const an=await analyze(f);t.dur=an.dur;t.peaks=an.peaks;await put('meta',id,t);S.tracks.set(id,t);render();
+  if(cloudReady())queueUp(id)}
+ prog('');toast(`${n-skip}곡 추가${skip?` · 중복 ${skip}곡 건너뜀`:''}`);meter()}
+async function askPersist(){try{if(navigator.storage?.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch(e){}meter()}
+
+/* ---------- cloud: Claude artifact db + assets (chunked) ---------- */
+const CH=12*1024*1024;
+const cloudReady=()=>!!(S.cloud&&S.cloud.assets);
+const upQ=[];let upBusy=false;
+function queueUp(id){if(!upQ.includes(id))upQ.push(id);runUp()}
+async function runUp(){if(upBusy)return;upBusy=true;while(upQ.length){const id=upQ.shift();const t=S.tracks.get(id);if(!t||t.cloud||!t.local||t.demo)continue;try{await uploadTrack(t)}catch(e){toast(`클라우드 백업 실패: ${t.title} (${e?.code||'오류'})`);break}}upBusy=false;prog('');meter()}
+const toB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+async function uploadTrack(t){const blob=await get('blobs',t.id);if(!blob)return;const ids=[],tot=Math.ceil(blob.size/CH)||1;
+ for(let i=0;i<tot;i++){prog(`클라우드 백업 ${t.title} · ${i+1}/${tot} 조각`);const b64=await toB64(blob.slice(i*CH,(i+1)*CH));let r;
+  try{r=await S.cloud.assets.upload(new Blob([b64],{type:'text/plain'}),{type:'text/plain'})}catch(e){if(e?.code==='store_unavailable'){await new Promise(z=>setTimeout(z,1500));r=await S.cloud.assets.upload(new Blob([b64],{type:'text/plain'}),{type:'text/plain'})}else{for(const x of ids)S.cloud.assets.delete(x).catch(()=>{});throw e}}
+  ids.push(r.id)}
+ t.cloud={chunks:ids,at:Date.now()};await put('meta',t.id,t);await pushDoc(t);render()}
+function docOf(t){const{id,local,...rest}=t;return{kind:'t',...rest,cloud:t.cloud}}
+function pushDoc(t){if(!S.cloud)return Promise.resolve();const key=(t.kind==='p'?'p_':'t_')+t.id;const body=t.kind==='p'?{kind:'p',name:t.name,ids:t.ids,mod:t.mod}:docOf(t);
+ const prev=S.pend.get(key)||Promise.resolve();const nx=prev.then(()=>S.cloud.col.doc(key).set(body)).catch(e=>{if(e?.code==='quota_exceeded')toast('클라우드 목록 용량이 가득 찼습니다')});S.pend.set(key,nx);return nx}
+async function fetchCloud(t){if(!t.cloud)return null;const parts=[];let i=0;for(const c of t.cloud.chunks){i++;prog(`클라우드에서 받는 중 ${t.title} · ${i}/${t.cloud.chunks.length}`);const r=await fetch('/_blob/'+c);if(!r.ok)throw new Error('missing');const s=(await r.text()).trim();const bin=atob(s),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);parts.push(u)}
+ prog('');const blob=new Blob(parts,{type:t.type});await putBlob(t.id,blob);t.local=true;await put('meta',t.id,t);render();meter();return blob}
+function mergeCloud(snap){let ch=false;
+ for(const c of snap.docChanges()){const d=c.doc,data=d.data()||{};const id=d.id.slice(2);
+  if(d.id.startsWith('p_')){if(c.type==='removed'){if(S.lists.delete(id)){del('lists',id);ch=true}}else{const cur=S.lists.get(id);if(!cur||(data.mod||0)>(cur.mod||0)){const p={id,kind:'p',name:String(data.name||'목록'),ids:Array.isArray(data.ids)?data.ids.map(String):[],mod:data.mod||0};S.lists.set(id,p);put('lists',id,p);ch=true}}continue}
+  if(!d.id.startsWith('t_'))continue;const cur=S.tracks.get(id);
+  if(c.type==='removed'){if(cur&&!cur.local){S.tracks.delete(id);del('meta',id)}else if(cur){cur.cloud=null;put('meta',id,cur)}ch=true;continue}
+  if(!cur){const t={id,name:String(data.name||''),title:String(data.title||'제목 없음'),artist:String(data.artist||''),album:String(data.album||''),tags:Array.isArray(data.tags)?data.tags.map(String):[],notes:String(data.notes||''),fav:!!data.fav,added:+data.added||Date.now(),mod:+data.mod||0,size:+data.size||0,type:String(data.type||'audio/mpeg'),dur:+data.dur||0,peaks:Array.isArray(data.peaks)?data.peaks.map(Number):null,plays:+data.plays||0,last:+data.last||0,cover:/^data:image\//.test(data.cover)?data.cover:'',cloud:data.cloud&&Array.isArray(data.cloud.chunks)?{chunks:data.cloud.chunks.map(String),at:+data.cloud.at||0}:null,local:false};
+   if(t.cloud){S.tracks.set(id,t);put('meta',id,t);ch=true}}
+  else if((+data.mod||0)>(cur.mod||0)){for(const k of['title','artist','album','notes'])cur[k]=String(data[k]||'');cur.tags=Array.isArray(data.tags)?data.tags.map(String):[];cur.fav=!!data.fav;cur.mod=+data.mod;cur.plays=Math.max(cur.plays,+data.plays||0);if(data.cloud)cur.cloud=data.cloud;put('meta',id,cur);ch=true}
+  else if(!cur.cloud&&data.cloud){cur.cloud=data.cloud;put('meta',id,cur);ch=true}}
+ if(ch){render();meter()}}
+async function initCloud(){const c=window.claude;if(!c?.use){setCloud('이 화면에서는 로컬 저장만 사용합니다');return}
+ try{const[db,user,assets]=await Promise.all([c.use('db'),c.use('user'),c.use('assets')]);if(!db||!user){setCloud('로그인하면 클라우드 백업이 켜집니다');return}
+  const me=await user.id();if(!me){setCloud('클라우드 백업을 쓸 수 없는 보기입니다');return}
+  S.cloud={db,assets,col:db.collection('data/users/'+me)};setCloud(assets?'클라우드 연결됨 · 사용량 확인 중':'클라우드 목록만 읽기 가능 (업로드 권한 없음)');
+  const tm=setTimeout(()=>setCloud('클라우드 응답 대기 중…'),10000);
+  S.cloud.col.onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(tm);mergeCloud(s);
+    if(!s.metadata.fromCache&&!S.synced){S.synced=true;if(assets)for(const t of S.tracks.values())if(t.local&&!t.cloud&&!t.demo)queueUp(t.id);for(const p of S.lists.values())if(!s.docs.some(d=>d.id==='p_'+p.id))pushDoc(p)}},
+   e=>{clearTimeout(tm);setCloud('클라우드 연결이 끊겼습니다 · 로컬 저장은 계속됩니다')});meter()}catch(e){setCloud('클라우드를 쓸 수 없습니다 · 로컬 저장만 사용')}}
+function setCloud(t){$('#mCloud').textContent=t}
+async function meter(){try{const e=await navigator.storage?.estimate?.();const pers=await navigator.storage?.persisted?.();if(e){$('#mLocal').textContent=`이 기기 ${fmtB(e.usage)} 사용 · ${fmtB(Math.max(0,e.quota-e.usage))} 남음${pers?' · 영구 보관':''}`;$('#mBar').style.width=Math.min(100,e.usage/e.quota*100)+'%'}else $('#mLocal').textContent=idb?'이 기기 브라우저에 저장':'임시 저장(새로고침 시 사라짐)'}catch(x){}
+ if(cloudReady()){try{const{usage:u}=await S.cloud.assets.list();const n=[...S.tracks.values()].filter(t=>t.cloud).length;setCloud(`클라우드 ${n}곡 · ${fmtB(u.bytes*.75)} / 한도 ${fmtB(u.maxBytes*.75)}`)}catch(e){}}}
+
+/* ---------- player ---------- */
+let curUrl=null;
+async function playId(id,fromQueue){const t=S.tracks.get(id);if(!t)return;
+ if(!fromQueue)S.queue=visible().map(x=>x.id);
+ let blob=await get('blobs',id);
+ if(!blob&&t.cloud){try{blob=await fetchCloud(t)}catch(e){prog('');toast('클라우드에서 파일을 받지 못했습니다');return}}
+ if(!blob){toast('파일이 이 기기에 없습니다');return}
+ if(curUrl)URL.revokeObjectURL(curUrl);curUrl=URL.createObjectURL(blob);S.cur=id;S.A=S.B=null;au.src=curUrl;au.playbackRate=+$('#sRate').value;
+ try{await au.play()}catch(e){}
+ t.plays=(t.plays||0)+1;t.last=Date.now();put('meta',id,t);
+ deck();render();savePrefs();
+ if(!t.peaks){const an=await analyze(blob);if(an.peaks){t.peaks=an.peaks;if(!t.dur)t.dur=an.dur;put('meta',id,t);draw()}}}
+function step(d){if(!S.queue.length)S.queue=visible().map(x=>x.id);if(!S.queue.length)return;
+ let i=S.queue.indexOf(S.cur);if(S.shuffle&&S.queue.length>1){let j;do{j=Math.floor(Math.random()*S.queue.length)}while(j===i);i=j}else i+=d;
+ if(i>=S.queue.length){if(S.repeat==='all')i=0;else{au.pause();return}}if(i<0)i=S.queue.length-1;playId(S.queue[i],true)}
+function toggle(){if(!S.cur){const v=visible();if(v[0])playId(v[0].id);return}au.paused?au.play().catch(()=>{}):au.pause()}
+function deck(){const t=S.tracks.get(S.cur);$('#dTitle').textContent=t?t.title:'재생할 곡을 고르세요';$('#dSub').textContent=t?[t.artist,t.album].filter(Boolean).join(' · ')||t.name:'아래 목록에서 곡을 누르면 여기서 재생됩니다';
+ for(const el of[$('#dCover'),$('#mCv')]){el.style.backgroundImage=t?.cover?`url("${t.cover}")`:'';el.textContent=t&&!t.cover?(t.title||'?').trim().charAt(0).toUpperCase():(t?'':'♪')}
+ $('#mT').textContent=t?.title||'';$('#mA').textContent=t?.artist||'';draw();
+ if(t&&'mediaSession'in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:t.cover?[{src:t.cover,sizes:'240x240',type:'image/jpeg'}]:[]})}catch(e){}}}
+function playIcons(){const n=au.paused?'play':'pause';for(const b of[$('#bPlay'),$('#mPlay')])b.innerHTML=ico(n)}
+const cv=$('#cv'),wv=$('#wave');
+function draw(){const W=wv.clientWidth,H=wv.clientHeight,dpr=devicePixelRatio||1;if(!W)return;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,W,H);
+ const t=S.tracks.get(S.cur),d=au.duration||t?.dur||0,p=d?au.currentTime/d:0;const bw=W<520?2:3,gap=W<520?1:2,n=Math.floor(W/(bw+gap));
+ const pk=t?.peaks;if(S.A!=null&&d){const x1=S.A/d*W,x2=(S.B??au.currentTime)/d*W;g.fillStyle='#ff5a3626';g.fillRect(x1,0,Math.max(2,x2-x1),H)}
+ for(let i=0;i<n;i++){const v=pk?pk[Math.floor(i/n*pk.length)]:.06+.04*Math.sin(i*.35);const h=Math.max(2,v*(H-8));g.fillStyle=i/n<p?'#ff5a36':'#4a4b57';g.fillRect(i*(bw+gap),(H-h)/2,bw,h)}
+ if(d){g.fillStyle='#fff';g.fillRect(Math.round(p*W)-1,0,2,H)}
+ $('#tCur').textContent=fmtT(au.currentTime);$('#tDur').textContent=fmtT(d);$('#mPg').style.width=p*100+'%';wv.setAttribute('aria-valuenow',Math.round(p*100));
+ $('#tAB').textContent=S.A!=null?`구간 ${fmtT(S.A)} – ${S.B!=null?fmtT(S.B):'…'}`:''}
+const wro=new ResizeObserver(draw);wro.observe(wv);
+let dragging=false;const seekAt=e=>{const r=wv.getBoundingClientRect(),d=au.duration;if(!d)return;au.currentTime=Math.min(d,Math.max(0,(e.clientX-r.left)/r.width*d));draw()};
+wv.addEventListener('pointerdown',e=>{dragging=true;wv.setPointerCapture(e.pointerId);seekAt(e)});wv.addEventListener('pointermove',e=>{if(dragging)seekAt(e)});wv.addEventListener('pointerup',()=>{dragging=false;savePrefs()});
+wv.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){au.currentTime+=5;e.preventDefault()}if(e.key==='ArrowLeft'){au.currentTime-=5;e.preventDefault()}});
+let lastSave=0;au.addEventListener('timeupdate',()=>{if(S.A!=null&&S.B!=null&&au.currentTime>=S.B)au.currentTime=S.A;draw();if(Date.now()-lastSave>5000){lastSave=Date.now();savePrefs()}});
+au.addEventListener('play',playIcons);au.addEventListener('pause',playIcons);au.addEventListener('loadedmetadata',draw);
+au.addEventListener('ended',()=>{if(S.repeat==='one'){au.currentTime=0;au.play().catch(()=>{})}else step(1)});
+$('#bPlay').onclick=$('#mPlay').onclick=toggle;$('#bNext').onclick=$('#mNext').onclick=()=>step(1);$('#bPrev').onclick=$('#mPrev').onclick=()=>{au.currentTime>3?au.currentTime=0:step(-1)};
+$('#bShuf').onclick=()=>{S.shuffle=!S.shuffle;flags();savePrefs()};
+$('#bRep').onclick=()=>{S.repeat={off:'all',all:'one',one:'off'}[S.repeat];flags();savePrefs()};
+$('#bAB').onclick=()=>{if(!S.cur)return;if(S.A==null)S.A=au.currentTime;else if(S.B==null){if(au.currentTime>S.A+0.3)S.B=au.currentTime;else S.A=null}else S.A=S.B=null;flags();draw()};
+function flags(){$('#bShuf').classList.toggle('on',S.shuffle);$('#bShuf').setAttribute('aria-pressed',S.shuffle);const r=$('#bRep');r.classList.toggle('on',S.repeat!=='off');r.title='반복: '+{off:'끔',all:'전체',one:'한 곡'}[S.repeat];r.innerHTML=ico('rep')+(S.repeat==='one'?'<small style="position:absolute;font-size:10px;font-weight:700;margin:16px 0 0 18px">1</small>':'');r.style.position='relative';$('#bAB').classList.toggle('on',S.A!=null)}
+$('#sRate').onchange=e=>{au.playbackRate=+e.target.value;au.preservesPitch=true;savePrefs()};$('#rVol').oninput=e=>{au.volume=+e.target.value;savePrefs()};
+if('mediaSession'in navigator){const ms=navigator.mediaSession;try{ms.setActionHandler('play',()=>au.play());ms.setActionHandler('pause',()=>au.pause());ms.setActionHandler('nexttrack',()=>step(1));ms.setActionHandler('previoustrack',()=>step(-1));ms.setActionHandler('seekto',d=>{au.currentTime=d.seekTime})}catch(e){}}
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||$('#dlg').open)return;if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}else if(e.key==='n'||e.key==='N')step(1);else if(e.key==='p'||e.key==='P')step(-1);else if(e.key==='ArrowRight'&&e.target===document.body)au.currentTime+=5;else if(e.key==='ArrowLeft'&&e.target===document.body)au.currentTime-=5});
+new IntersectionObserver(([en])=>$('#mini').classList.toggle('show',!en.isIntersecting&&!!S.cur),{threshold:0}).observe($('.deck'));
+
+/* ---------- library view ---------- */
+function visible(){let a=[...S.tracks.values()];const v=S.view;
+ if(v==='fav')a=a.filter(t=>t.fav);else if(v==='recent')a=a.filter(t=>t.last).sort((x,y)=>y.last-x.last);else if(v==='cloud')a=a.filter(t=>t.cloud&&!t.local);else if(v==='local')a=a.filter(t=>t.local&&!t.cloud);
+ else if(v.startsWith('pl:')){const p=S.lists.get(v.slice(3));a=p?p.ids.map(i=>S.tracks.get(i)).filter(Boolean):[]}
+ const q=S.q.trim().toLowerCase();if(q){const terms=q.split(/\s+/);a=a.filter(t=>terms.every(w=>w.startsWith('#')?t.tags.some(g=>g.toLowerCase().startsWith(w.slice(1))):[t.title,t.artist,t.album,t.notes,t.name,t.tags.join(' ')].join(' ').toLowerCase().includes(w)))}
+ if(v!=='recent'&&!v.startsWith('pl:')){const k=S.sort,coll=new Intl.Collator('ko');a.sort(k==='title'?(x,y)=>coll.compare(x.title,y.title):k==='artist'?(x,y)=>coll.compare(x.artist||'힣',y.artist||'힣')||coll.compare(x.title,y.title):k==='dur'?(x,y)=>y.dur-x.dur:k==='size'?(x,y)=>y.size-x.size:k==='plays'?(x,y)=>y.plays-x.plays:(x,y)=>y.added-x.added)}
+ return a}
+function shelf(){const ts=[...S.tracks.values()];const c=f=>ts.filter(f).length;
+ const it=[['all','lib','전체',ts.length],['fav','star','즐겨찾기',c(t=>t.fav)],['recent','clock','최근 재생',c(t=>t.last)],['local','disk','이 기기에만',c(t=>t.local&&!t.cloud)],['cloud','cloud','클라우드에만',c(t=>t.cloud&&!t.local)]];
+ const pls=[...S.lists.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+ $('#shelf').innerHTML=it.map(([k,i,l,n])=>`<button data-v="${k}" class="${S.view===k?'act':''}">${ico(i)}${l}<span>${n}</span></button>`).join('')+`<h3>플레이리스트</h3>`+pls.map(p=>`<button data-v="pl:${esc(p.id)}" class="${S.view==='pl:'+p.id?'act':''}">${ico('list')}${esc(p.name)}<span>${p.ids.filter(i=>S.tracks.has(i)).length}</span></button>`).join('')+`<button data-new="1">${ico('plus')}새 플레이리스트</button>`}
+function render(){shelf();const v=visible(),pl=S.view.startsWith('pl:')?S.lists.get(S.view.slice(3)):null;
+ $('#drop').style.display=S.tracks.size&&S.view!=='all'?'none':'';
+ if(!v.length){$('#rows').innerHTML=`<div class="empty">${S.q?'검색 결과가 없습니다.':S.view==='fav'?'별표를 누른 곡이 여기에 모입니다.':pl?'곡 메뉴(⋯)에서 ‘플레이리스트에 추가’를 누르세요.':S.view==='all'?'아직 저장한 곡이 없습니다.':'해당하는 곡이 없습니다.'}</div>`;return}
+ $('#rows').innerHTML=v.slice(0,S.limit).map((t,i)=>`<div class="row${t.id===S.cur?' cur':''}" data-id="${esc(t.id)}"><div class="cv" style="${t.cover?`background-image:url(&quot;${esc(t.cover)}&quot;)`:''}">${t.cover?'':esc((t.title||'?').trim().charAt(0).toUpperCase())}</div><div class="tt"><b>${esc(t.title)}</b><span>${esc(t.artist||'아티스트 미상')}${t.demo?' · 샘플':''}</span></div><span class="al">${esc(t.album)}${t.tags.length?' '+t.tags.slice(0,3).map(g=>`<span class="tag">#${esc(g)}</span>`).join(' '):''}</span><span class="bd">${t.local?`<span title="이 기기에 저장됨">${ico('disk')}</span>`:''}${t.cloud?`<span title="클라우드에 백업됨">${ico('cloud')}</span>`:''}</span><span class="du">${fmtT(t.dur)}</span><button class="ic fav${t.fav?' on':''}" data-fav title="즐겨찾기" aria-pressed="${t.fav}"><svg class="i" style="${t.fav?'fill:currentColor':''}"><use href="#star"/></svg></button><button class="ic" data-more title="더 보기" aria-label="${esc(t.title)} 메뉴">${ico('dots')}</button></div>`).join('')+(v.length>S.limit?`<button class="btn more" id="bMore">${v.length-S.limit}곡 더 보기</button>`:'');
+ const m=$('#bMore');if(m)m.onclick=()=>{S.limit+=300;render()}}
+$('#shelf').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.new){const n=await ask('새 플레이리스트',[['name','이름','']]);if(n?.name){const p={id:uid(),kind:'p',name:n.name.slice(0,80),ids:[],mod:Date.now()};S.lists.set(p.id,p);await put('lists',p.id,p);pushDoc(p);S.view='pl:'+p.id;render()}return}
+ S.view=b.dataset.v;S.limit=300;render();if(S.view.startsWith('pl:'))plMenuHint()});
+function plMenuHint(){}
+$('#rows').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;const id=r.dataset.id,t=S.tracks.get(id);
+ if(e.target.closest('[data-fav]')){t.fav=!t.fav;t.mod=Date.now();put('meta',id,t);if(t.cloud)pushDoc(t);render();return}
+ if(e.target.closest('[data-more]')){menu(e.target.closest('[data-more]'),t);return}
+ if(id===S.cur)toggle();else playId(id)});
+$('#q').oninput=e=>{S.q=e.target.value;S.limit=300;render()};$('#sort').onchange=e=>{S.sort=e.target.value;render();savePrefs()};
+
+/* ---------- track menu ---------- */
+let menuEl=null;function closeMenu(){menuEl?.remove();menuEl=null}
+document.addEventListener('pointerdown',e=>{if(menuEl&&!menuEl.contains(e.target)&&!e.target.closest('[data-more]'))closeMenu()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+function menu(btn,t){closeMenu();const pl=S.view.startsWith('pl:')?S.lists.get(S.view.slice(3)):null;const lists=[...S.lists.values()];
+ const items=[['edit','edit','정보·태그·메모 편집'],['add','plus','플레이리스트에 추가'],...(pl?[['mup','up1','목록에서 위로'],['mdn','dn1','목록에서 아래로'],['rm','list','이 목록에서 빼기']]:[]),'-',
+  t.local?['dl','down','파일로 내려받기']:['get','down','이 기기에 받아두기'],
+  ...(cloudReady()&&t.local&&!t.cloud&&!t.demo?[['up','cloud','지금 클라우드에 백업']]:[]),
+  ...(t.local&&t.cloud?[['free','disk','이 기기에서만 지우기 (클라우드 유지)']]:[]),'-',['del','trash','완전히 삭제',1]];
+ if(pl){items.push('-',['rnpl','edit','플레이리스트 이름 바꾸기'],['delpl','trash','플레이리스트 삭제',1])}
+ const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');
+ m.innerHTML=items.map(x=>x==='-'?'<hr>':`<button data-a="${x[0]}" class="${x[3]?'dz':''}" role="menuitem">${ico(x[1])}${x[2]}</button>`).join('');document.body.append(m);menuEl=m;
+ const r=btn.getBoundingClientRect(),mw=m.offsetWidth,mh=m.offsetHeight;m.style.left=Math.max(8,Math.min(innerWidth-mw-8,r.right-mw))+'px';m.style.top=(r.bottom+mh+8>innerHeight?Math.max(8,r.top-mh-4):r.bottom+4)+'px';m.querySelector('button')?.focus();
+ m.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+  if(a==='add'){m.innerHTML=lists.map(p=>`<button data-p="${esc(p.id)}">${ico('list')}${esc(p.name)}</button>`).join('')+`<button data-p="+">${ico('plus')}새 플레이리스트…</button>`;m.onclick=async ev=>{const bb=ev.target.closest('button');if(!bb)return;closeMenu();let p;
+    if(bb.dataset.p==='+'){const n=await ask('새 플레이리스트',[['name','이름','']]);if(!n?.name)return;p={id:uid(),kind:'p',name:n.name.slice(0,80),ids:[],mod:0};S.lists.set(p.id,p)}else p=S.lists.get(bb.dataset.p);
+    if(!p.ids.includes(t.id))p.ids.push(t.id);p.mod=Date.now();await put('lists',p.id,p);pushDoc(p);render();toast(`‘${p.name}’에 추가했습니다`)};return}
+  closeMenu();
+  if(a==='edit')editTrack(t);
+  else if(a==='mup'||a==='mdn'){const i=pl.ids.indexOf(t.id),j=i+(a==='mup'?-1:1);if(j<0||j>=pl.ids.length)return;[pl.ids[i],pl.ids[j]]=[pl.ids[j],pl.ids[i]];pl.mod=Date.now();put('lists',pl.id,pl);pushDoc(pl);render()}
+  else if(a==='rm'){pl.ids=pl.ids.filter(x=>x!==t.id);pl.mod=Date.now();put('lists',pl.id,pl);pushDoc(pl);render()}
+  else if(a==='dl')exportTrack(t);
+  else if(a==='get'){try{await fetchCloud(t);toast('이 기기에 저장했습니다')}catch(e){prog('');toast('받기에 실패했습니다')}}
+  else if(a==='up')queueUp(t.id);
+  else if(a==='free'){await del('blobs',t.id);t.local=false;await put('meta',t.id,t);render();meter();toast('이 기기 공간을 비웠습니다. 재생하면 클라우드에서 다시 받습니다')}
+  else if(a==='del')removeTrack(t);
+  else if(a==='rnpl'){const n=await ask('플레이리스트 이름',[['name','이름',pl.name]]);if(n?.name){pl.name=n.name.slice(0,80);pl.mod=Date.now();put('lists',pl.id,pl);pushDoc(pl);render()}}
+  else if(a==='delpl'){S.lists.delete(pl.id);del('lists',pl.id);if(S.cloud)S.cloud.col.doc('p_'+pl.id).delete().catch(()=>{});S.view='all';render();toast('플레이리스트를 지웠습니다 (곡은 그대로)')}}}
+async function editTrack(t){const r=await ask('곡 정보',[['title','제목',t.title],['artist','아티스트',t.artist],['album','앨범',t.album],['tags','태그 (쉼표로 구분)',t.tags.join(', ')],['notes','메모',t.notes,1]]);if(!r)return;
+ Object.assign(t,{title:r.title||t.title,artist:r.artist,album:r.album,notes:r.notes,tags:r.tags.split(/[,，]/).map(s=>s.trim().replace(/^#/,'')).filter(Boolean).slice(0,20),mod:Date.now()});await put('meta',t.id,t);if(t.cloud)pushDoc(t);render();if(t.id===S.cur)deck()}
+let undoT=null;
+function removeTrack(t){S.tracks.delete(t.id);if(S.cur===t.id){au.pause();S.cur=null;deck()}render();
+ const fin=async()=>{await del('blobs',t.id);await del('meta',t.id);for(const p of S.lists.values())if(p.ids.includes(t.id)){p.ids=p.ids.filter(x=>x!==t.id);put('lists',p.id,p);pushDoc(p)}
+  if(t.cloud&&S.cloud){try{await S.cloud.col.doc('t_'+t.id).delete();if(S.cloud.assets)for(const c of t.cloud.chunks)await S.cloud.assets.delete(c).catch(()=>{})}catch(e){}}meter()};
+ toast(`‘${t.title}’ 삭제됨`,'되돌리기',()=>{clearTimeout(tm);S.tracks.set(t.id,t);render()});const tm=setTimeout(fin,7000)}
+async function exportTrack(t){const blob=await get('blobs',t.id);if(!blob)return;const ext=(t.name.match(/\.[^.]+$/)||['.'+(t.type.split('/')[1]||'mp3')])[0];const filename=(t.artist?t.artist+' - ':'')+t.title+ext;
+ try{const dl=await window.claude?.use?.('downloads');if(dl){try{await dl.save({filename,data:blob})}catch(e){await dl.save({filename,data:new Uint8Array(await blob.arrayBuffer())})}return}}catch(e){if(e?.code&&!/invalid|transform/.test(e.code)){toast('내려받기가 취소되었습니다');return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+
+/* ---------- dialog, toast, progress ---------- */
+function ask(title,fields){return new Promise(res=>{const d=$('#dlg');$('#dH').textContent=title;
+ $('#dBody').innerHTML=fields.map(([k,l,v,ta])=>`<label for="f_${k}">${esc(l)}</label>${ta?`<textarea id="f_${k}" rows="3">${esc(v)}</textarea>`:`<input id="f_${k}" value="${esc(v)}" autocomplete="off">`}`).join('');
+ d.onclose=()=>{if(d.returnValue!=='ok')return res(null);const o={};for(const[k]of fields)o[k]=$('#f_'+k).value.trim();res(o)};d.returnValue='';d.showModal();setTimeout(()=>$('#dBody input,#dBody textarea')?.select(),30)})}
+let toastEl=null,toastTm=null;
+function toast(msg,act,fn){toastEl?.remove();clearTimeout(toastTm);const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.innerHTML=`<span></span>${act?`<button>${esc(act)}</button>`:''}`;t.firstChild.textContent=msg;if(act)t.querySelector('button').onclick=()=>{fn();t.remove()};document.body.append(t);toastEl=t;toastTm=setTimeout(()=>t.remove(),act?7000:3500)}
+function prog(s){const p=$('#prog');p.textContent=s;p.classList.toggle('on',!!s)}
+
+/* ---------- inputs ---------- */
+$('#bAdd').onclick=()=>$('#file').click();$('#file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+const dz=$('#drop');dz.onclick=()=>$('#file').click();
+['dragenter','dragover'].forEach(n=>document.addEventListener(n,e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();dz.classList.add('over')}}));
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)dz.classList.remove('over')});
+document.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');if(e.dataTransfer?.files?.length)addFiles(e.dataTransfer.files)});
+
+/* ---------- sample tracks (first visit only) ---------- */
+function synthWav(sec,fn){const sr=22050,n=sr*sec,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,fn(i/sr)));v.setInt16(44+i*2,s*32767*.6,true)}return new Blob([b],{type:'audio/wav'})}
+async function seed(){if(ls.seeded||S.tracks.size)return;try{localStorage.setItem('sv_prefs',JSON.stringify({...ls,seeded:1}))}catch(e){}ls.seeded=1;
+ const mk=[['저녁 신호음','합성음',synthWav(12,t=>{const ch=[220,277.2,329.6,440][Math.floor(t/3)%4];const env=Math.min(1,(t%3)*4)*Math.exp(-(t%3)*.9);return env*(Math.sin(2*Math.PI*ch*t)*.6+Math.sin(2*Math.PI*ch*1.5*t)*.25+Math.sin(2*Math.PI*ch*2*t)*.15)})],
+  ['테이프 리듬','합성음',synthWav(10,t=>{const b=t%.5,k=Math.exp(-b*18)*Math.sin(2*Math.PI*(60+120*Math.exp(-b*30))*b);const h=((t*8)%1<.08?(Math.random()*2-1)*.3:0);const bass=Math.sin(2*Math.PI*[55,55,65.4,49][Math.floor(t/2)%4]*t)*.35;return k*.9+h+bass})]];
+ for(const[title,artist,blob]of mk){const id=uid();await putBlob(id,blob);const an=await analyze(blob);const t={id,name:title+'.wav',title,artist,album:'',tags:['샘플'],notes:'처음 열었을 때 기능을 보여주기 위해 만든 합성음입니다. 지워도 됩니다.',fav:false,added:Date.now(),mod:Date.now(),size:blob.size,type:'audio/wav',dur:an.dur,peaks:an.peaks,plays:0,last:0,cover:'',cloud:null,local:true,demo:true};await put('meta',id,t);S.tracks.set(id,t)}}
+
+/* ---------- boot ---------- */
+(async()=>{idb=await openDB();if(!idb)$('#note').textContent='이 브라우저에서는 영구 저장소를 열 수 없어 임시로만 보관됩니다. 클라우드 백업을 켜거나 다른 브라우저로 여세요.';
+ try{for(const t of await all('meta')){t.tags=t.tags||[];S.tracks.set(t.id,t)}for(const p of await all('lists'))S.lists.set(p.id,p)}catch(e){}
+ await seed();
+ S.shuffle=!!ls.shuffle;S.repeat=ls.repeat||'off';S.sort=ls.sort||'added';$('#sort').value=S.sort;if(ls.vol!=null){au.volume=ls.vol;$('#rVol').value=ls.vol}if(ls.rate){$('#sRate').value=String(ls.rate)}
+ flags();render();meter();
+ if(ls.cur&&S.tracks.has(ls.cur)){const b=await get('blobs',ls.cur);if(b){S.cur=ls.cur;curUrl=URL.createObjectURL(b);au.src=curUrl;au.addEventListener('loadedmetadata',()=>{if(ls.pos)au.currentTime=Math.min(ls.pos,au.duration-1)},{once:true});deck();render()}}
+ playIcons();
+ if(window.claude?.use)initCloud();else setTimeout(()=>window.claude?.use?initCloud():setCloud('클라우드 없음 · 이 기기 브라우저에 저장'),1500)})();
+}
+</script>
+</body>
+</html>

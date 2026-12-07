@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>링크 저장소</title>
+<style>
+/* VOICE: 빠르고 확실한 도구. 붙여넣기 → 저장, 두 동작.
+   IDEA: 녹음실 데크의 입력 단자. 링크가 들어가면 테이프(파일)가 나온다.
+   PICTURE: 흑연색 입력 데크와 진행 막대 자체.
+   COLOUR and TYPE: 흰 바탕/밤엔 먹색, 데크 흑연, 강조 주홍 #ff5a36. 시스템 글꼴(오프라인에서도 동일).
+   LAYOUT: 입력 데크 → 진행 중 작업 → 저장된 파일 목록, 한 열. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e11);--ink:light-dark(#141416,#ececef);--mute:light-dark(#62656e,#9a9ca6);--line:light-dark(#e6e6ea,#26262d);--soft:light-dark(#f3f3f5,#17171c);--deck:#18181d;--acc:#ff5a36}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.w{max-width:860px;margin:0 auto;padding:20px max(4vw,16px) 60px}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.05;margin:4px 0 16px}
+h2{font-size:20px;margin:30px 0 10px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.deck{background:var(--deck);color:#ececef;border-radius:18px;padding:clamp(16px,3vw,26px);display:grid;gap:14px}
+.in{display:flex;gap:8px}
+.in input{flex:1;height:54px;border-radius:12px;border:1px solid #ffffff26;background:#ffffff0d;padding:0 14px;font-size:16px;color:#fff}
+.in input::placeholder{color:#8e909a}
+.btn{height:54px;padding:0 18px;border-radius:12px;border:1px solid #ffffff26;background:#ffffff10;color:#ececef;white-space:nowrap}
+.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;font-size:17px;height:56px;width:100%}
+.go:disabled{opacity:.5}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#ffffff0d;border-radius:12px;padding:4px}
+.seg button{height:46px;border:0;border-radius:9px;background:none;color:#c9cad0;font-weight:600}
+.seg button.on{background:#fff;color:#141416}
+.opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;color:#c9cad0;font-size:15px}
+.opts select{height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff10;color:#fff;padding:0 10px;font-size:16px}
+.opts select option{color:#111}
+.opts label{display:flex;align-items:center;gap:8px;min-height:44px}
+.opts input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.st{font-size:13px;color:#9a9ca6}
+.job{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.job .t{font-weight:600;overflow-wrap:anywhere}
+.job .s{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-variant-numeric:tabular-nums}
+.job .err{color:light-dark(#c4361a,#ff8a70);font-size:14px;margin-top:6px;overflow-wrap:anywhere}
+.bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
+.f{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.f .k{width:40px;height:40px;border-radius:9px;background:var(--soft);display:grid;place-items:center;color:var(--acc);font-size:12px;font-weight:700}
+.f .n{overflow-wrap:anywhere;font-size:15px}.f .m{font-size:13px;color:var(--mute)}
+.f .a{display:flex;gap:4px}
+.ib{min-width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:14px}
+.ib{color:inherit;white-space:nowrap}
+.ib.dz{color:light-dark(#c4361a,#ff8a70)}
+.pl{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0;display:none}
+.pl.on{display:block}.pl video{width:100%;max-height:52vh;border-radius:12px;background:#000}.pl audio{width:100%}
+.pl .x{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);gap:10px}
+.empty{color:var(--mute);padding:20px 0}
+.keybox{display:none;margin-top:12px}.keybox.on{display:flex;gap:8px}
+.keybox input{flex:1;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.note{font-size:13px;color:var(--mute);margin-top:24px}
+@media(max-width:600px){.f{grid-template-columns:40px minmax(0,1fr)}.f .a{grid-column:2}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>링크 저장소</h1>
+<form class="deck" id="fm">
+  <div class="in"><input id="url" type="url" inputmode="url" autocomplete="off" placeholder="유튜브·인스타·틱톡·X·사운드클라우드 등 링크 (여러 개 가능)" aria-label="링크"><button type="button" class="btn" id="paste">붙여넣기</button></div>
+  <div class="seg" role="group" aria-label="저장 형식"><button type="button" data-k="video" class="on">영상 MP4</button><button type="button" data-k="audio">음원만</button></div>
+  <div class="opts">
+    <select id="q" aria-label="화질"><option value="best">최고 화질</option><option value="2160">4K 이하</option><option value="1080">1080p 이하</option><option value="720">720p 이하</option><option value="480">480p 이하</option><option value="360">360p 이하</option></select>
+    <select id="af" aria-label="음원 형식" hidden><option value="mp3">MP3 (어디서나 재생)</option><option value="m4a">M4A (원음에 가까움)</option></select>
+    <label><input type="checkbox" id="pl">재생목록이면 전체 받기</label>
+  </div>
+  <button class="go" id="go">저장</button>
+  <div class="st" id="st">서버 연결 확인 중…</div>
+</form>
+<div class="keybox" id="kb"><input id="key" type="password" placeholder="접속 비밀번호 (APP_KEY)" aria-label="접속 비밀번호"><button class="ib" id="kbtn">확인</button></div>
+
+<h2>진행 중</h2>
+<div id="jobs"><div class="empty">아직 없습니다. 위에 링크를 넣고 저장을 누르세요.</div></div>
+
+<div class="pl" id="player"><div id="pbox"></div><div class="x"><span id="pname"></span><button class="ib" id="pclose">닫기</button></div></div>
+<h2>저장된 파일 <span class="st" id="cnt"></span></h2>
+<div id="files"></div>
+<p class="note">‘기기에 저장’을 누르면 아이폰은 파일 앱(다운로드 폴더)에 저장됩니다. 사진 앱에 넣으려면 파일 앱에서 공유 → ‘비디오 저장’을 누르세요. 저작권이 있는 콘텐츠는 개인 감상 범위에서만 쓰세요.</p>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtB=b=>{if(!b)return'0 B';const u=['B','KB','MB','GB','TB'];const i=Math.min(4,Math.floor(Math.log(b)/Math.log(1024)));return(b/1024**i).toFixed(i>1?1:0)+' '+u[i]};
+let key='';try{key=localStorage.getItem('ls_key')||''}catch(e){}
+let kind='video',timer=null,busy=false;
+const kq=()=>key?'?key='+encodeURIComponent(key):'';
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json','X-Key':key,...(opt.headers||{})}});if(r.status===401){$('#kb').classList.add('on');$('#st').textContent='접속 비밀번호가 필요합니다';throw new Error('key')}const j=await r.json();if(!r.ok)throw new Error(j.error||'오류');return j}
+function setKind(k){kind=k;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));$('#q').hidden=k!=='video';$('#af').hidden=k!=='audio'}
+document.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(b)setKind(b.dataset.k)};
+$('#paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t)$('#url').value=t.trim()}catch(e){$('#url').focus();$('#st').textContent='길게 눌러 붙여넣기 하세요'}};
+$('#fm').onsubmit=async e=>{e.preventDefault();const url=$('#url').value.trim();if(!url){$('#url').focus();return}$('#go').disabled=true;
+ try{const r=await api('/api/jobs',{method:'POST',body:JSON.stringify({url,kind,quality:$('#q').value,afmt:$('#af').value,playlist:$('#pl').checked})});$('#url').value='';$('#st').textContent=`${r.ids.length}개 저장 시작`;poll()}catch(err){if(err.message!=='key')$('#st').textContent=err.message}
+ $('#go').disabled=false};
+$('#kbtn').onclick=()=>{key=$('#key').value;try{localStorage.setItem('ls_key',key)}catch(e){}$('#kb').classList.remove('on');poll()};
+function jobsHtml(js){if(!js.length)return'<div class="empty">아직 없습니다. 위에 링크를 넣고 저장을 누르세요.</div>';
+ return js.map(j=>{const p=j.total?Math.min(100,j.done/j.total*100):(j.state==='완료'?100:0);const sp=j.speed?fmtB(j.speed)+'/s':'';const eta=j.eta?` · ${Math.ceil(j.eta)}초 남음`:'';
+  return`<div class="job"><div class="t">${esc(j.title||j.item||j.url)}</div><div class="s"><span>${esc(j.state)}${j.pl?` · ${esc(j.pl)}`:''}${j.state==='받는 중'?` · ${p.toFixed(0)}%`:''}</span><span>${j.state==='받는 중'?sp+eta:j.kind==='audio'?'음원':'영상'}</span></div>${j.state!=='실패'?`<div class="bar"><i style="width:${p}%"></i></div>`:''}${j.error?`<div class="err">${esc(j.error)}</div>`:''}</div>`}).join('')+(js.some(j=>j.state==='완료'||j.state==='실패')?'<button class="ib" id="clr">끝난 항목 지우기</button>':'')}
+function filesHtml(fs){if(!fs.length)return'<div class="empty">저장된 파일이 없습니다.</div>';
+ return fs.map(f=>{const n=encodeURIComponent(f.name),ext=(f.name.split('.').pop()||'').toUpperCase();return`<div class="f"><div class="k">${esc(ext)}</div><div><div class="n">${esc(f.name)}</div><div class="m">${fmtB(f.size)} · ${new Date(f.mtime*1000).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div></div><div class="a"><button class="ib" data-play="${n}" data-kind="${f.kind}">재생</button><a class="ib" style="display:grid;place-items:center;text-decoration:none" href="/files/${n}${kq()}${key?'&':'?'}dl=1" download>기기에 저장</a><button class="ib dz" data-del="${n}" aria-label="삭제">삭제</button></div></div>`}).join('')}
+let lastFiles='';
+async function poll(){clearTimeout(timer);try{const s=await api('/api/state');$('#jobs').innerHTML=jobsHtml(s.jobs);const fk=JSON.stringify(s.files);if(fk!==lastFiles){lastFiles=fk;$('#files').innerHTML=filesHtml(s.files);$('#cnt').textContent=s.files.length?`${s.files.length}개`:''}
+  busy=s.jobs.some(j=>!['완료','실패'].includes(j.state));if(!busy||$('#st').textContent.includes('확인'))$('#st').textContent=`연결됨 · 남은 공간 ${fmtB(s.free)} · ${s.ffmpeg?'MP3 변환·고화질 합치기 가능':'ffmpeg 없음: 음원은 M4A, 영상은 단일 MP4로 받음'}${s.cookies?' · 쿠키 사용':''}`;
+  const c=$('#clr');if(c)c.onclick=async()=>{await api('/api/jobs',{method:'DELETE'});poll()}}catch(e){if(e.message!=='key')$('#st').textContent='서버에 연결할 수 없습니다. app.py가 실행 중인지 확인하세요'}
+ timer=setTimeout(poll,busy?1000:6000)}
+$('#files').onclick=async e=>{const p=e.target.closest('[data-play]'),d=e.target.closest('[data-del]');
+ if(p){const src='/files/'+p.dataset.play+kq();$('#pbox').innerHTML=p.dataset.kind==='audio'?`<audio controls autoplay src="${esc(src)}"></audio>`:`<video controls autoplay playsinline src="${esc(src)}"></video>`;$('#pname').textContent=decodeURIComponent(p.dataset.play);$('#player').classList.add('on');window.scrollTo({top:$('#player').offsetTop-10,behavior:'smooth'})}
+ if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='정말?';setTimeout(()=>{d.dataset.sure='';d.textContent='삭제'},3000);return}await api('/api/files/'+d.dataset.del,{method:'DELETE'});lastFiles='';poll()}};
+$('#pclose').onclick=()=>{$('#pbox').innerHTML='';$('#player').classList.remove('on')};
+const qp=new URLSearchParams(location.search);if(qp.get('url')){$('#url').value=qp.get('url');if(qp.get('kind')==='audio')setKind('audio');history.replaceState(null,'','/');setTimeout(()=>$('#fm').requestSubmit(),300)}
+poll();
+}
+</script>
+</body>
+</html>
