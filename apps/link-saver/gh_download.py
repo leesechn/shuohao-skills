@@ -50,6 +50,15 @@ def cobalt_hosts():
     return out[:25]
 
 
+LOG = []
+_print = print
+def print(*a, **k):  # noqa: A001  — cobalt 결과를 모아 한 줄 주석으로 남김
+    t = " ".join(str(x) for x in a)
+    if t.startswith("cobalt "):
+        LOG.append(t[7:90])
+    _print(*a, **k)
+
+
 def cobalt(u, kind, q):
     body = {"url": u, "filenameStyle": "basic"}
     if kind == "audio":
@@ -60,7 +69,7 @@ def cobalt(u, kind, q):
         try:
             r = http(host, body)
             if r.get("status") not in ("tunnel", "redirect") or not r.get("url"):
-                print(f"::warning::cobalt {host}: {str(r)[:160]}"); continue
+                print(f"cobalt {host}: {str(r)[:160]}"); continue
             name = re.sub(r'[\\/:*?"<>|]', "_", r.get("filename") or "download")[:150]
             req = urllib.request.Request(r["url"], headers={"User-Agent": "link-saver/1.0"})
             with urllib.request.urlopen(req, timeout=600) as src, open(OUT / name, "wb") as f:
@@ -69,7 +78,13 @@ def cobalt(u, kind, q):
                 (OUT / name).unlink(); continue
             print(f"OK cobalt {host} -> {name}"); return name
         except Exception as e:
-            print(f"::warning::cobalt {host}: {str(e)[:160]}")
+            extra = ""
+            try:
+                extra = e.read().decode()[:160]
+            except Exception:
+                pass
+            print(f"cobalt {host}: {str(e)[:100]} {extra}")
+    _print("::error::cobalt 결과 | " + " || ".join(LOG)[:3000])
     return None
 
 OUT = Path("out"); OUT.mkdir(exist_ok=True)
