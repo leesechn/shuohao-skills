@@ -18,12 +18,18 @@ def http(url, data=None, timeout=40):
         return json.loads(r.read().decode())
 
 
+KNOWN = ["https://cobalt-api.meowing.de/", "https://cobalt-backend.canine.tools/", "https://capi.3kh0.net/",
+         "https://cobalt-api.kwiatekmiki.com/", "https://cobalt-7.kwiatekmiki.com/", "https://downloadapi.stuff.solutions/",
+         "https://co.eepy.today/", "https://cobaltapi.cjs.nz/", "https://cobaltapi.squair.xyz/",
+         "https://api.cobalt.liubquanti.click/", "https://cobalt.255x.ru/", "https://dl.khub.ky/"]
+
+
 def cobalt_hosts():
     """공개 cobalt 서버 목록 (instances.cobalt.best). 인증이 필요 없는 곳만."""
     try:
         data = http("https://instances.cobalt.best/api/instances.json")
     except Exception as e:
-        print("::warning::cobalt 목록 실패: " + str(e)[:200]); return []
+        print("::warning::cobalt 목록 실패, 기본 목록 사용: " + str(e)[:120]); data = []
     items = data if isinstance(data, list) else data.get("instances") or data.get("data") or []
     out = []
     for it in items:
@@ -37,8 +43,11 @@ def cobalt_hosts():
         if (it.get("info") or {}).get("auth") or it.get("auth") or it.get("turnstile"):
             continue
         out.append((("https://" + host) if not host.startswith("http") else host).rstrip("/") + "/")
+    for h in KNOWN:
+        if h not in out:
+            out.append(h)
     print(f"cobalt 후보 {len(out)}곳 (예: {items[:1]})"[:400])
-    return out[:15]
+    return out[:25]
 
 
 def cobalt(u, kind, q):
