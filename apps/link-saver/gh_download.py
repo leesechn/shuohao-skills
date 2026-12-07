@@ -59,12 +59,25 @@ def main():
         out("error", "링크를 찾지 못했습니다."); print("no url"); return 1
     titles, errors = [], []
     for u in urls[:20]:
-        try:
-            with yt_dlp.YoutubeDL(opts(kind, q, pl)) as y:
-                info = y.extract_info(u, download=True)
-                titles.append((info or {}).get("title") or u)
-        except Exception as e:
+        yt = re.search(r"youtu\.?be", u)
+        clients = [None, "tv,web_safari", "mweb", "android_vr", "ios"] if yt else [None]
+        last = None
+        for cl in clients:  # 유튜브는 접속 방식(client)을 바꿔 가며 재시도
+            o = opts(kind, q, pl)
+            if cl:
+                o["extractor_args"] = {"youtube": {"player_client": cl.split(",")}}
+            try:
+                with yt_dlp.YoutubeDL(o) as y:
+                    info = y.extract_info(u, download=True)
+                    titles.append((info or {}).get("title") or u)
+                print(f"OK client={cl}"); last = None; break
+            except Exception as e:
+                last = e
+                print(f"::warning::client={cl}: " + re.sub(r"\s+", " ", str(e))[:300])
+        if last:
+            e = last
             msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")[:300]
+            print("::error::" + re.sub(r"\s+", " ", msg))
             if re.search(r"Sign in|not a bot|login|cookies", msg, re.I):
                 msg += " (로그인·봇 확인 필요: 저장소 Secrets에 YT_COOKIES를 넣으면 해결됩니다)"
             errors.append(f"{u}: {msg}")

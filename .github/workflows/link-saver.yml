@@ -48,9 +48,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: 준비
         run: |
-          pip install -q -U yt-dlp
+          pip install -q -U "yt-dlp[default,curl-cffi]"
           which ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
       - name: 쿠키(선택)
         env:
