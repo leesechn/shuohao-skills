@@ -55,7 +55,8 @@ _print = print
 def print(*a, **k):  # noqa: A001  — cobalt 결과를 모아 한 줄 주석으로 남김
     t = " ".join(str(x) for x in a)
     if t.startswith("cobalt "):
-        LOG.append(t[7:90])
+        m = re.search(r'"code":"([^"]+)"', t)
+        LOG.append(t[7:60].split(":")[0] + ":" + t[7:].split(":", 1)[0][-30:] + " " + (m.group(1) if m else t[-50:]))
     _print(*a, **k)
 
 
@@ -67,7 +68,7 @@ def cobalt(u, kind, q):
         body.update(videoQuality="max" if q in ("best", "", None) else q, youtubeVideoCodec="h264")
     for host in cobalt_hosts():
         try:
-            r = http(host, body)
+            r = http(host, body, timeout=25)
             if r.get("status") not in ("tunnel", "redirect") or not r.get("url"):
                 print(f"cobalt {host}: {str(r)[:160]}"); continue
             name = re.sub(r'[\\/:*?"<>|]', "_", r.get("filename") or "download")[:150]
