@@ -54,7 +54,9 @@ jobs:
           deno-version: v2.x
       - name: 준비
         run: |
-          pip install -q -U "yt-dlp[default,curl-cffi]"
+          pip install -q -U "yt-dlp[default,curl-cffi]" bgutil-ytdlp-pot-provider
+          # 유튜브 PO 토큰을 내 실행기 안에서 직접 만드는 서버 (외부 서비스 아님)
+          docker run -d --name pot -p 4416:4416 --init brainicism/bgutil-ytdlp-pot-provider >/dev/null && sleep 3 || echo "PO 토큰 서버 시작 실패"
           which ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
       - name: 쿠키(선택)
         env:

@@ -6,87 +6,7 @@
 """
 import json, os, re, shutil, sys
 from pathlib import Path
-import urllib.request
 import yt_dlp
-
-UA = {"User-Agent": "link-saver/1.0", "Accept": "application/json", "Content-Type": "application/json"}
-
-
-def http(url, data=None, timeout=40):
-    req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode())
-
-
-KNOWN = ["https://cobalt-api.meowing.de/", "https://cobalt-backend.canine.tools/", "https://capi.3kh0.net/",
-         "https://cobalt-api.kwiatekmiki.com/", "https://cobalt-7.kwiatekmiki.com/", "https://downloadapi.stuff.solutions/",
-         "https://co.eepy.today/", "https://cobaltapi.cjs.nz/", "https://cobaltapi.squair.xyz/",
-         "https://api.cobalt.liubquanti.click/", "https://cobalt.255x.ru/", "https://dl.khub.ky/"]
-
-
-def cobalt_hosts():
-    """공개 cobalt 서버 목록 (instances.cobalt.best). 인증이 필요 없는 곳만."""
-    try:
-        data = http("https://instances.cobalt.best/api/instances.json")
-    except Exception as e:
-        print("::warning::cobalt 목록 실패, 기본 목록 사용: " + str(e)[:120]); data = []
-    items = data if isinstance(data, list) else data.get("instances") or data.get("data") or []
-    out = []
-    for it in items:
-        if not isinstance(it, dict):
-            continue
-        host = it.get("api") or it.get("url") or it.get("api_url") or ""
-        sv = it.get("services") or {}
-        yt = sv.get("youtube") if isinstance(sv, dict) else None
-        if not host or yt is False or it.get("online") is False:
-            continue
-        if (it.get("info") or {}).get("auth") or it.get("auth") or it.get("turnstile"):
-            continue
-        out.append((("https://" + host) if not host.startswith("http") else host).rstrip("/") + "/")
-    for h in KNOWN:
-        if h not in out:
-            out.append(h)
-    print(f"cobalt 후보 {len(out)}곳 (예: {items[:1]})"[:400])
-    return out[:25]
-
-
-LOG = []
-_print = print
-def print(*a, **k):  # noqa: A001  — cobalt 결과를 모아 한 줄 주석으로 남김
-    t = " ".join(str(x) for x in a)
-    if t.startswith("cobalt "):
-        m = re.search(r'"code":"([^"]+)"', t)
-        LOG.append(t[7:60].split(":")[0] + ":" + t[7:].split(":", 1)[0][-30:] + " " + (m.group(1) if m else t[-50:]))
-    _print(*a, **k)
-
-
-def cobalt(u, kind, q):
-    body = {"url": u, "filenameStyle": "basic"}
-    if kind == "audio":
-        body.update(downloadMode="audio", audioFormat="m4a" if q == "m4a" else "mp3", audioBitrate="320")
-    else:
-        body.update(videoQuality="max" if q in ("best", "", None) else q, youtubeVideoCodec="h264")
-    for host in cobalt_hosts():
-        try:
-            r = http(host, body, timeout=25)
-            if r.get("status") not in ("tunnel", "redirect") or not r.get("url"):
-                print(f"cobalt {host}: {str(r)[:160]}"); continue
-            name = re.sub(r'[\\/:*?"<>|]', "_", r.get("filename") or "download")[:150]
-            req = urllib.request.Request(r["url"], headers={"User-Agent": "link-saver/1.0"})
-            with urllib.request.urlopen(req, timeout=600) as src, open(OUT / name, "wb") as f:
-                shutil.copyfileobj(src, f, 1 << 20)
-            if (OUT / name).stat().st_size < 1024:
-                (OUT / name).unlink(); continue
-            print(f"OK cobalt {host} -> {name}"); return name
-        except Exception as e:
-            extra = ""
-            try:
-                extra = e.read().decode()[:160]
-            except Exception:
-                pass
-            print(f"cobalt {host}: {str(e)[:100]} {extra}")
-    _print("::error::cobalt 결과 | " + " || ".join(LOG)[:3000])
-    return None
 
 OUT = Path("out"); OUT.mkdir(exist_ok=True)
 
@@ -154,10 +74,6 @@ def main():
             except Exception as e:
                 last = e
                 print(f"::warning::client={cl}: " + re.sub(r"\s+", " ", str(e))[:300])
-        if last and yt:
-            name = cobalt(u, kind, q)
-            if name:
-                titles.append(Path(name).stem); last = None
         if last:
             e = last
             msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")[:300]
