@@ -1,0 +1,109 @@
+name: link-saver
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "저장할 링크 (여러 개면 줄바꿈)"
+        required: true
+      kind:
+        description: "형식"
+        type: choice
+        options: [video, audio]
+        default: video
+      quality:
+        description: "화질(영상) 또는 mp3/m4a(음원)"
+        type: choice
+        options: [best, 2160, 1080, 720, 480, 360, mp3, m4a]
+        default: best
+      playlist:
+        description: "재생목록 전체"
+        type: boolean
+        default: false
+  push:
+    branches: [claude/audio-storage-app-website-j58t1v]
+    paths: [".github/workflows/link-saver.yml", "apps/link-saver/gh_download.py"]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  save:
+    # 이슈로 실행할 때는 저장소 주인이 연 '[저장]' 이슈만 처리 (남이 내 실행 시간을 쓰지 못하게)
+    if: >-
+      github.event_name != 'issues' ||
+      (startsWith(github.event.issue.title, '[저장]') && github.event.issue.user.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # push 때만 자가 점검 2건(archive.org 음원, 유튜브 영상), 그 외엔 1건
+        test: ${{ github.event_name == 'push' && fromJSON('["archive","youtube"]') || fromJSON('["run"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 준비
+        run: |
+          pip install -q -U yt-dlp
+          which ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+      - name: 쿠키(선택)
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        if: env.YT_COOKIES != ''
+        run: printf '%s' "$YT_COOKIES" > cookies.txt
+      - name: 받기
+        id: dl
+        env:
+          EVENT: ${{ github.event_name }}
+          TITLE: ${{ github.event.issue.title }}
+          BODY: ${{ github.event.issue.body }}
+          IN_URL: ${{ matrix.test == 'archive' && 'https://archive.org/details/Greatest_Speeches_of_the_20th_Century' || matrix.test == 'youtube' && 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' || github.event.inputs.url }}
+          IN_KIND: ${{ matrix.test == 'archive' && 'audio' || matrix.test == 'youtube' && 'video' || github.event.inputs.kind }}
+          IN_Q: ${{ matrix.test == 'youtube' && '360' || github.event.inputs.quality }}
+          IN_PL: ${{ github.event.inputs.playlist }}
+        run: python apps/link-saver/gh_download.py
+      - name: 파일 올리기
+        id: up
+        if: always() && hashFiles('out/*') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: files-${{ github.run_id }}-${{ matrix.test }}
+          path: out/
+          retention-days: 1
+          compression-level: 0
+      - name: 결과 알리기
+        if: always() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.issue.number }}
+          ART: ${{ steps.up.outputs.artifact-url }}
+          FILES: ${{ steps.dl.outputs.files }}
+          ERR: ${{ steps.dl.outputs.error }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY' > c.md
+          import json, os
+          files = json.loads(os.environ.get("FILES") or "[]")
+          art, err, run = os.environ.get("ART", ""), os.environ.get("ERR", ""), os.environ["RUN"]
+          size = lambda b: f"{b/1048576:.1f} MB"
+          lines = []
+          if files and art:
+              lines += ["**완료** — 아래 링크에서 받으세요 (24시간 보관, GitHub 로그인 필요).", "", f"[⬇ 파일 받기]({art})", ""]
+              lines += [f"- {f['name']} ({size(f['size'])})" for f in files]
+          else:
+              lines += ["**실패**", ""]
+          if err:
+              lines += ["", "오류:", "```text", err, "```"]
+          lines += ["", f"[실행 기록]({run})"]
+          meta = {"ok": bool(files and art), "art": art, "files": files, "err": err[:500]}
+          lines += ["", "<!--ls:" + json.dumps(meta, ensure_ascii=False).replace("--", "- -") + "-->"]
+          print("\n".join(lines))
+          PY
+          gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body-file c.md
+          gh issue close "$NUM" --repo "$GITHUB_REPOSITORY"
