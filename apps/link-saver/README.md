@@ -9,7 +9,7 @@
 GitHub 서버가 대신 받고, 1~3분 뒤 같은 화면에 ‘파일 받기’ 버튼이 생깁니다(24시간 보관).
 
 - archive.org 등은 바로 됩니다(자동 점검 통과).
-- **유튜브는 GitHub 서버 IP를 봇으로 막습니다.** 저장소 Settings → Secrets → Actions에 `YT_COOKIES`(cookies.txt 내용)를 넣으면 풀립니다. 쿠키가 없으면 2안(a-Shell)이나 3안(단축어)을 쓰세요. 이 둘은 내 폰 IP로 받아서 막히지 않습니다.
+- **유튜브는 GitHub 서버 IP를 봇으로 막습니다.** 저장소 Settings → Secrets → Actions에 `YT_COOKIES`(cookies.txt 내용)를 넣으면 풀립니다. 외부 우회 서버나 자체 PO 토큰 생성기로도 시험했지만 IP 단위 차단이라 풀리지 않았습니다. 유튜브는 2안·3안을 쓰세요(내 폰 인터넷으로 받음).
 
 ## 기능
 
@@ -35,19 +35,35 @@ HOST=0.0.0.0 APP_KEY=원하는비밀번호 python3 app.py
 
 그다음 아이폰 사파리에서 `http://PC의IP주소:8080`을 열고, 공유 → '홈 화면에 추가'를 누르면 앱처럼 쓸 수 있습니다.
 
-## 아이폰만 있을 때
+## 2안: a-Shell (유튜브 포함, 내 폰 인터넷으로 받기)
 
-무료 앱 **a-Shell**에서 yt-dlp를 직접 실행합니다.
+a-Shell을 열고 아래 한 줄을 붙여넣고 실행합니다. 처음 한 번만 하면 됩니다.
 
 ```bash
-pip install yt-dlp
-cd ~/Documents
-yt-dlp -f "b[ext=mp4]/b" "링크"            # 영상
-yt-dlp -f "ba[ext=m4a]/ba" "링크"          # 음원(M4A)
+mkdir -p ~/Documents/bin && curl -L https://raw.githubusercontent.com/leesechn/shuohao-skills/main/apps/link-saver/ashell/save.py -o ~/Documents/bin/save.py && python3 ~/Documents/bin/save.py update
 ```
 
-받은 파일은 파일 앱 → a-Shell 폴더에 생깁니다.
-단축어 앱에서 'Execute Command'(a-Shell) 동작을 공유 시트에 연결하면, 유튜브 앱에서 공유 → 단축어 실행만으로 저장됩니다.
+쓰는 법:
+
+```bash
+python3 ~/Documents/bin/save.py                         # 클립보드 링크 → 영상
+python3 ~/Documents/bin/save.py "링크" audio             # 음원(MP3)
+python3 ~/Documents/bin/save.py "링크" video 720         # 화질 지정
+python3 ~/Documents/bin/save.py "링크" video best list   # 재생목록 전체
+```
+
+받은 파일은 파일 앱 → a-Shell → 링크저장 폴더에 생깁니다. yt-dlp는 7일마다 알아서 업데이트됩니다.
+
+## 3안: 단축어 (유튜브 앱에서 공유 → 바로 저장)
+
+2안 설치를 먼저 해 두고, 단축어 앱에서 새 단축어를 만듭니다.
+
+1. 이름은 `링크 저장`으로 하고, 설정(ⓘ)에서 **공유 시트에 보기**를 켭니다. 입력 유형은 URL·Safari 웹 페이지·텍스트로 정하고, 입력이 없으면 **클립보드**를 쓰도록 합니다.
+2. **메뉴에서 선택** 동작을 넣고 항목을 `영상`, `음원` 두 개로 만듭니다.
+3. `영상` 아래에 a-Shell의 **Execute Command** 동작을 넣고, 명령에 `python3 ~/Documents/bin/save.py "단축어 입력" video`를 씁니다. "단축어 입력"은 변수로 넣습니다. a-Shell 앱을 열어서 실행하는 옵션이 있으면 켭니다(긴 다운로드가 중간에 끊기지 않게).
+4. `음원` 아래에도 같은 동작을 넣고, 끝의 `video`만 `audio`로 바꿉니다.
+
+이제 유튜브·인스타 앱에서 공유 → `링크 저장` → 영상/음원을 고르면 됩니다.
 
 ## 잘 안 될 때
 
