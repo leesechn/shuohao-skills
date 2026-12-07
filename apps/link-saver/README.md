@@ -3,6 +3,14 @@
 링크를 붙여넣으면 **영상(MP4)** 또는 **음원(MP3/M4A)** 파일로 저장하는 개인용 웹앱입니다.
 다운로드 엔진은 [yt-dlp](https://github.com/yt-dlp/yt-dlp)이고, 유튜브·인스타그램·틱톡·X·사운드클라우드·비메오·archive.org 등 [yt-dlp가 지원하는 사이트](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)에서 쓸 수 있습니다.
 
+## 1안: 설치 없이 웹 주소로 쓰기
+
+`https://leesechn.github.io/shuohao-skills/link/` 를 열고 링크를 붙여넣은 뒤 저장 → GitHub 창에서 Create를 누르면 됩니다.
+GitHub 서버가 대신 받고, 1~3분 뒤 같은 화면에 ‘파일 받기’ 버튼이 생깁니다(24시간 보관).
+
+- archive.org 등은 바로 됩니다(자동 점검 통과).
+- **유튜브는 GitHub 서버 IP를 봇으로 막습니다.** 저장소 Settings → Secrets → Actions에 `YT_COOKIES`(cookies.txt 내용)를 넣으면 풀립니다. 쿠키가 없으면 2안(a-Shell)이나 3안(단축어)을 쓰세요. 이 둘은 내 폰 IP로 받아서 막히지 않습니다.
+
 ## 기능
 
 - 링크를 여러 개 한 번에 붙여넣기, 재생목록 전체 받기
