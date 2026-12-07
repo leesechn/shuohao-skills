@@ -1,4 +1,5 @@
 name: link-saver
+run-name: ${{ github.event.issue.title || (github.event_name == 'workflow_dispatch' && format('[저장] {0} · {1}', inputs.kind == 'audio' && '음원' || '영상', inputs.url)) || '자가 점검' }}
 
 on:
   issues:
